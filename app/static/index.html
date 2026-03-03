@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zerobus IoT Ingest Demo</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0d0d1a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+    header {
+      background: #1a1a2e;
+      border-bottom: 1px solid #2d2d4e;
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 600; color: #ff3621; }
+    header span { color: #94a3b8; font-size: 0.875rem; }
+
+    .container { max-width: 1400px; margin: 0 auto; padding: 24px 32px; }
+
+    /* Control panel */
+    .controls {
+      background: #1a1a2e;
+      border: 1px solid #2d2d4e;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 24px;
+      align-items: end;
+    }
+    .control-group label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .control-group input[type="range"] {
+      width: 100%;
+      accent-color: #ff3621;
+    }
+    .control-group .value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-top: 4px;
+    }
+    .btn {
+      padding: 12px 32px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-start { background: #ff3621; color: white; }
+    .btn-start:hover { background: #e02d1a; }
+    .btn-stop { background: #334155; color: #e2e8f0; }
+    .btn-stop:hover { background: #475569; }
+
+    /* Stats row */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: #1a1a2e;
+      border: 1px solid #2d2d4e;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .stat-card .label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      margin-bottom: 8px;
+    }
+    .stat-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+    .stat-card .value.running { color: #22c55e; }
+    .stat-card .value.stopped { color: #ef4444; }
+
+    /* Charts */
+    .charts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .chart-card {
+      background: #1a1a2e;
+      border: 1px solid #2d2d4e;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .chart-card h3 {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-bottom: 16px;
+    }
+    .chart-card canvas { max-height: 220px; }
+
+    /* Device table */
+    .table-card {
+      background: #1a1a2e;
+      border: 1px solid #2d2d4e;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .table-card h3 {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-bottom: 16px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th {
+      text-align: left;
+      padding: 8px 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      border-bottom: 1px solid #2d2d4e;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #1e2235;
+      color: #cbd5e1;
+    }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      background: #1e3a2f;
+      color: #22c55e;
+    }
+
+    .footer-note {
+      text-align: center;
+      color: #334155;
+      font-size: 0.75rem;
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+      <rect width="28" height="28" rx="6" fill="#ff3621"/>
+      <path d="M7 14 L14 7 L21 14 L14 21 Z" fill="white"/>
+    </svg>
+    <h1>Zerobus IoT Ingest Demo</h1>
+    <span>Near-real-time sensor data → Delta table via gRPC</span>
+  </header>
+
+  <div class="container">
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="control-group">
+        <label>Events / second</label>
+        <input type="range" id="epsSlider" min="1" max="500" value="10" oninput="document.getElementById('epsVal').textContent=this.value" />
+        <div class="value" id="epsVal">10</div>
+      </div>
+      <div class="control-group">
+        <label>Number of devices</label>
+        <input type="range" id="devSlider" min="1" max="50" value="5" oninput="document.getElementById('devVal').textContent=this.value" />
+        <div class="value" id="devVal">5</div>
+      </div>
+      <div>
+        <button class="btn btn-start" id="startBtn" onclick="startProducer()">▶ Start</button>
+        <button class="btn btn-stop" id="stopBtn" onclick="stopProducer()" style="margin-left:8px;">■ Stop</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="label">Status</div>
+        <div class="value" id="statStatus">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Events sent</div>
+        <div class="value" id="statSent">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Actual rate</div>
+        <div class="value" id="statRate">0 /s</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Errors</div>
+        <div class="value" id="statErrors">0</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts">
+      <div class="chart-card">
+        <h3>Temperature &amp; Humidity (30s buckets, last 5 min)</h3>
+        <canvas id="tsChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Pressure (30s buckets, last 5 min)</h3>
+        <canvas id="pressureChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Device table -->
+    <div class="table-card">
+      <h3>Latest readings per device (last 5 min)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Device</th>
+            <th>Avg Temp (°C)</th>
+            <th>Avg Pressure (hPa)</th>
+            <th>Avg Humidity (%)</th>
+            <th>Events</th>
+          </tr>
+        </thead>
+        <tbody id="deviceTable">
+          <tr><td colspan="5" style="color:#475569;text-align:center">No data yet — start the producer</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer-note">Refreshes every 5s · Target table: serverless_stable_1dpktm_catalog.zerobus_demo.iot_events</div>
+  </div>
+
+  <script>
+    const CHART_OPTS = {
+      responsive: true,
+      animation: false,
+      plugins: { legend: { labels: { color: '#94a3b8', boxWidth: 12 } } },
+      scales: {
+        x: { ticks: { color: '#475569', maxRotation: 0 }, grid: { color: '#1e2235' } },
+        y: { ticks: { color: '#475569' }, grid: { color: '#1e2235' } },
+      },
+    };
+
+    const tsChart = new Chart(document.getElementById('tsChart'), {
+      type: 'line',
+      data: { labels: [], datasets: [
+        { label: 'Avg Temp (°C)', data: [], borderColor: '#ff3621', tension: 0.3, pointRadius: 2 },
+        { label: 'Avg Humidity (%)', data: [], borderColor: '#3b82f6', tension: 0.3, pointRadius: 2 },
+      ]},
+      options: CHART_OPTS,
+    });
+
+    const pressureChart = new Chart(document.getElementById('pressureChart'), {
+      type: 'line',
+      data: { labels: [], datasets: [
+        { label: 'Avg Pressure (hPa)', data: [], borderColor: '#a855f7', tension: 0.3, pointRadius: 2, fill: false },
+      ]},
+      options: CHART_OPTS,
+    });
+
+    async function startProducer() {
+      const eps = parseInt(document.getElementById('epsSlider').value);
+      const devs = parseInt(document.getElementById('devSlider').value);
+      await fetch('/api/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ events_per_second: eps, num_devices: devs }),
+      });
+      updateStatus();
+    }
+
+    async function stopProducer() {
+      await fetch('/api/stop', { method: 'POST' });
+      updateStatus();
+    }
+
+    async function updateStatus() {
+      const r = await fetch('/api/status');
+      const d = await r.json();
+      const el = document.getElementById('statStatus');
+      el.textContent = d.running ? 'Running' : 'Stopped';
+      el.className = 'value ' + (d.running ? 'running' : 'stopped');
+      document.getElementById('statSent').textContent = d.total_sent.toLocaleString();
+      document.getElementById('statRate').textContent = d.actual_rate + ' /s';
+      document.getElementById('statErrors').textContent = d.total_errors;
+    }
+
+    async function updateMetrics() {
+      try {
+        const r = await fetch('/api/metrics');
+        const d = await r.json();
+        if (d.error) return;
+
+        // Time series charts
+        if (d.timeseries && d.timeseries.length > 0) {
+          const labels = d.timeseries.map(row => {
+            const t = new Date(row.bucket);
+            return t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          });
+          tsChart.data.labels = labels;
+          tsChart.data.datasets[0].data = d.timeseries.map(r => r.avg_temp);
+          tsChart.data.datasets[1].data = d.timeseries.map(r => r.avg_humidity);
+          tsChart.update();
+
+          pressureChart.data.labels = labels;
+          pressureChart.data.datasets[0].data = d.timeseries.map(r => r.avg_pressure);
+          pressureChart.update();
+        }
+
+        // Device table
+        if (d.devices && d.devices.length > 0) {
+          const tbody = document.getElementById('deviceTable');
+          tbody.innerHTML = d.devices.map(dev => `
+            <tr>
+              <td><span class="badge">●</span> ${dev.device_id}</td>
+              <td>${dev.avg_temp}</td>
+              <td>${dev.avg_pressure}</td>
+              <td>${dev.avg_humidity}</td>
+              <td>${dev.event_count}</td>
+            </tr>
+          `).join('');
+        }
+      } catch (e) { /* silent */ }
+    }
+
+    // Poll
+    updateStatus();
+    updateMetrics();
+    setInterval(updateStatus, 2000);
+    setInterval(updateMetrics, 5000);
+  </script>
+</body>
+</html>

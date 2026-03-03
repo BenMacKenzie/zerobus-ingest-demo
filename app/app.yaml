@@ -1,0 +1,17 @@
+command:
+  - "uvicorn"
+  - "app:app"
+  - "--host"
+  - "0.0.0.0"
+  - "--port"
+  - "$DATABRICKS_APP_PORT"
+
+env:
+  - name: ZEROBUS_HOST
+    value: "https://7474652257397569.zerobus.us-east-1.cloud.databricks.com"
+  - name: DATABRICKS_HOST
+    value: "https://fevm-serverless-stable-1dpktm.cloud.databricks.com"
+  - name: ZEROBUS_TABLE
+    value: "serverless_stable_1dpktm_catalog.zerobus_demo.iot_events"
+  - name: WAREHOUSE_ID
+    value: "c3adcf234afed63a"

@@ -1,0 +1,24 @@
+bundle:
+  name: zerobus-ingest-demo
+
+workspace:
+  host: https://fevm-serverless-stable-1dpktm.cloud.databricks.com
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      root_path: ~/.bundle/zerobus-ingest-demo/dev
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /bundle/zerobus-ingest-demo/prod
+
+resources:
+  apps:
+    zerobus_producer_app:
+      name: zerobus-ingest-demo
+      description: "Near-real-time IoT ingest demo using Databricks Zerobus"
+      source_code_path: ./app

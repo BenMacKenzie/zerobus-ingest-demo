@@ -1,0 +1,6 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+databricks-zerobus-ingest-sdk>=0.2.0
+databricks-sdk>=0.40.0
+grpcio-tools>=1.62.0
+faker>=24.0.0
